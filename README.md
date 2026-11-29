@@ -83,6 +83,10 @@ maps to a segment:
   <img src="images/app-inventory.jpg" alt="Inventory page: stock by product with a low-stock line, stock by category and a restock list" width="49%">
 </p>
 
+## Power BI version
+
+The [`powerbi/`](powerbi) folder has everything to rebuild this dashboard in Power BI: a ready-to-load data file (ABC classes and FRM segments already calculated), a light-orange theme and DAX measures.
+
 ## Data
 
 The app expects an Excel workbook with three sheets:
@@ -108,6 +112,7 @@ revenue.
 ├── Coffee_Point_Data.xlsx         # sample data
 ├── .streamlit/config.toml         # light-orange theme
 ├── .devcontainer/                 # GitHub Codespaces setup (runs the app automatically)
+├── powerbi/                       # Power BI data, theme and DAX measures
 ├── images/                        # README screenshots
 └── requirements.txt
 ```
