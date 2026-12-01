@@ -1,74 +1,93 @@
-// Coffee Point: DAX measures
-// In Power BI Desktop: Modeling → New measure, then paste one measure at a time.
-// Put them all in the Orders table (or a separate "_Measures" table) so they're easy to find.
+// Coffee Point: DAX measures used in Coffee_Point_Dashboard.pbix
+// Each measure has a short note on why it is written this way.
 
 // ---------- Overview KPIs ----------
 
+// Sales_Amount (Quantity × Price) is a column added in the data prep, so revenue is a simple sum
+// that responds to every filter (date, category, product).
 Revenue = SUM ( Orders[Sales_Amount] )
 
+// One order can have several product lines, so count distinct order IDs, not rows.
 Order Count = DISTINCTCOUNT ( Orders[Order_ID] )
 
+// DIVIDE instead of "/" returns blank instead of an error when a filter leaves no orders.
 Avg Order Value = DIVIDE ( [Revenue], [Order Count] )
 
-Customer Count = DISTINCTCOUNT ( Orders[Customer_ID] )
+// Customers who ordered in the selected period, so it follows the date slicer.
+Customer_Count = DISTINCTCOUNT ( Orders[Customer_ID] )
 
 Items Sold = SUM ( Orders[Quantity] )
 
 // ---------- Sales trends ----------
 
+// Smooths the spiky daily revenue. "+ 0" makes days without orders count as 0
+// instead of being skipped, so the average really covers 7 calendar days.
 Revenue 7-Day Avg =
 AVERAGEX (
     DATESINPERIOD ( Calendar[Date], MAX ( Calendar[Date] ), -7, DAY ),
     [Revenue] + 0
 )
 
+// Helper for the week-over-week card: the same revenue, shifted back 7 days on the date table.
 Revenue Previous Week =
 CALCULATE ( [Revenue], DATEADD ( Calendar[Date], -7, DAY ) )
 
 Revenue WoW % =
 DIVIDE ( [Revenue] - [Revenue Previous Week], [Revenue Previous Week] )
 
+// Evaluates revenue for each day in the current filter and keeps the highest.
 Best Day Revenue =
 MAXX ( VALUES ( Calendar[Date] ), [Revenue] )
 
 // ---------- ABC analysis ----------
-// The ABC table already holds Share, Cumulative_Share and ABC_Class (calculated in Python).
-// These measures drive the class cards and the Pareto line.
+// The ABC table already holds Share, Cumulative_Share and ABC_Class (calculated in
+// export_powerbi_data.py). Ranking and running totals are simpler and easier to check there
+// than in DAX, so the measures only count and display.
 
+// Products in a class: each class card has a visual-level filter on ABC[ABC_Class].
 ABC Products = COUNTROWS ( ABC )
 
+// ALL ( ABC ) removes the class filter in the denominator, so a card shows its class's
+// share of total revenue, not 100%.
 ABC Revenue Share =
 DIVIDE ( SUM ( ABC[Revenue] ), CALCULATE ( SUM ( ABC[Revenue] ), ALL ( ABC ) ) )
 
+// One product per point on the Pareto line, so MAX just returns that product's value.
 ABC Cumulative Share = MAX ( ABC[Cumulative_Share] )
-
-ABC Card Label =
-SELECTEDVALUE ( ABC[ABC_Class] ) & " · " & FORMAT ( [ABC Revenue Share], "0%" ) & " of revenue"
 
 // ---------- FRM analysis ----------
 
+// Customers in a segment (donut).
 Segment Customers = COUNTROWS ( FRM )
 
-Segment Share =
-DIVIDE ( [Segment Customers], CALCULATE ( [Segment Customers], ALL ( FRM[Segment] ) ) )
-
-Avg Monetary = AVERAGE ( FRM[Monetary] )
+// For the segment cards and playbook table. The sample data has no VIPs; without COALESCE the
+// VIPs card would show "(Blank)" and the VIPs row would disappear from the playbook.
+Segment Customers (0) = COALESCE ( COUNTROWS ( FRM ), 0 )
 
 // ---------- Inventory ----------
-// First create a numeric what-if parameter: Modeling → New parameter → Numeric range,
-// name "Low Stock Threshold", 5 to 60, increment 5, default 30. Power BI then creates
-// the measure [Low Stock Threshold Value] and a slicer for it.
+// "Low Stock Threshold" is a what-if parameter (Modeling → New parameter → Numeric range,
+// 5 to 60, step 5). Power BI creates [Low Stock Threshold Value] from the slider, so the
+// low-stock measures below change as the user moves it.
 
 Units In Stock = SUM ( Products[Stock] )
 
+// FILTER walks the product list and keeps those under the threshold.
 Low Stock Products =
 COUNTROWS ( FILTER ( Products, Products[Stock] < [Low Stock Threshold Value] ) )
 
+// 1/0 flag used as a visual filter on the "Needs restocking" table.
 Is Low Stock =
 IF ( SUM ( Products[Stock] ) < [Low Stock Threshold Value], 1, 0 )
 
+// Returns a hex colour; used in Bars → Colors → fx → Field value, so bars below the
+// threshold turn red as the slider moves.
 Stock Bar Colour =
 IF ( SUM ( Products[Stock] ) < [Low Stock Threshold Value], "#DC2626", "#FB923C" )
+
+// Name of the product with the least stock; lists all of them if several tie.
+Lowest Stock Product =
+VAR m = MIN ( Products[Stock] )
+RETURN CONCATENATEX ( FILTER ( Products, Products[Stock] = m ), Products[Product_Name], ", " )
 
 // ---------- Customers ----------
 

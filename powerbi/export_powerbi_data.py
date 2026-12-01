@@ -1,8 +1,8 @@
 """Build the Power BI data file for the Coffee Point dashboard.
 
 Reads Coffee_Point_Data.xlsx and writes powerbi/coffee_point_powerbi.xlsx with
-ready-to-use tables. ABC classes and FRM segments are calculated here with the same
-rules as app.py, so Power BI shows the same results as the Streamlit app.
+ready-to-use tables. ABC classes and FRM segments are calculated here, so the
+report only has to display them.
 
     python powerbi/export_powerbi_data.py
 """
